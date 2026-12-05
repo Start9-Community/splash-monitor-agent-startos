@@ -1,0 +1,39 @@
+export const DEFAULT_LANG = 'en_US'
+
+const dict = {
+  // main.ts
+  'Monitor connection': 0,
+  'Waiting for the first report to Monitor': 1,
+  'Connected to monitor.splashpool.us': 2,
+  'Monitor refused the pairing token. Create a new token on the Setup page at monitor.splashpool.us and run "Set up agent".': 3,
+  'No report has reached Monitor in the last 10 minutes': 4,
+  'Cannot reach monitor.splashpool.us: ${reason}': 5,
+
+  // init/requireSetup.ts
+  'Paste your pairing token from monitor.splashpool.us before starting the agent': 6,
+
+  // actions/setUpAgent.ts
+  'Pairing token': 7,
+  'The agent token from the Setup page at monitor.splashpool.us (choose StartOS). It starts with smagent_.': 8,
+  'Paste the whole token from Monitor. It starts with smagent_.': 9,
+  'Networks to scan': 10,
+  'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. Private ranges only, each no larger than /22, at most 8 networks.': 11,
+  'Enter at most ${max} networks (you entered ${count}).': 12,
+  '"${part}" is not a network like 192.168.1.0/24.': 13,
+  '"${part}" is larger than /16.': 14,
+  '"${part}" has ${addresses} addresses; one network can have at most ${max} (/22). Split it, for example 192.168.0.0/22,192.168.4.0/22.': 15,
+  '"${part}" is not a private network (10.x, 172.16-31.x or 192.168.x).': 16,
+  'Set up agent': 17,
+  'Pair the agent with your Splash Monitor account and choose which networks it scans for miners.': 18,
+  'Enter at least one network to scan.': 19,
+
+  // main.ts
+  'Agent is not set up: run the "Set up agent" action': 20,
+} as const
+
+/**
+ * Plumbing. DO NOT EDIT.
+ */
+export type I18nKey = keyof typeof dict
+export type LangDict = Record<(typeof dict)[I18nKey], string>
+export default dict

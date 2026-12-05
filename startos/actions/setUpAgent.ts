@@ -1,0 +1,101 @@
+import { storeJson } from '../fileModels/store.json'
+import { i18n } from '../i18n'
+import { sdk } from '../sdk'
+import {
+  MAX_SCAN_HOSTS,
+  MAX_SCAN_SUBNETS,
+  ScanSubnetsError,
+  defaultScanSubnets,
+  parseScanSubnets,
+  tokenPattern,
+} from '../utils'
+
+const { InputSpec, Value } = sdk
+
+const inputSpec = InputSpec.of({
+  agentToken: Value.text({
+    name: i18n('Pairing token'),
+    description: i18n(
+      'The agent token from the Setup page at monitor.splashpool.us (choose StartOS). It starts with smagent_.',
+    ),
+    required: true,
+    default: null,
+    masked: true,
+    placeholder: 'smagent_…',
+    patterns: [
+      {
+        regex: `\\s*${tokenPattern}\\s*`,
+        description: i18n(
+          'Paste the whole token from Monitor. It starts with smagent_.',
+        ),
+      },
+    ],
+  }),
+  scanSubnets: Value.text({
+    name: i18n('Networks to scan'),
+    description: i18n(
+      'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. Private ranges only, each no larger than /22, at most 8 networks.',
+    ),
+    required: true,
+    default: defaultScanSubnets,
+    placeholder: defaultScanSubnets,
+  }),
+})
+
+function scanSubnetsMessage(e: ScanSubnetsError): string {
+  switch (e.kind) {
+    case 'too-many':
+      return i18n('Enter at most ${max} networks (you entered ${count}).', {
+        max: MAX_SCAN_SUBNETS,
+        count: e.count,
+      })
+    case 'not-a-network':
+      return i18n('"${part}" is not a network like 192.168.1.0/24.', {
+        part: e.part,
+      })
+    case 'larger-than-16':
+      return i18n('"${part}" is larger than /16.', { part: e.part })
+    case 'too-large':
+      return i18n(
+        '"${part}" has ${addresses} addresses; one network can have at most ${max} (/22). Split it, for example 192.168.0.0/22,192.168.4.0/22.',
+        { part: e.part, addresses: e.addresses, max: MAX_SCAN_HOSTS },
+      )
+    case 'not-private':
+      return i18n(
+        '"${part}" is not a private network (10.x, 172.16-31.x or 192.168.x).',
+        { part: e.part },
+      )
+  }
+}
+
+export const setUpAgent = sdk.Action.withInput(
+  'set-up-agent',
+  async () => ({
+    name: i18n('Set up agent'),
+    description: i18n(
+      'Pair the agent with your Splash Monitor account and choose which networks it scans for miners.',
+    ),
+    warning: null,
+    allowedStatuses: 'any',
+    group: null,
+    visibility: 'enabled',
+  }),
+  inputSpec,
+  async () => {
+    const store = await storeJson.read().once()
+    return {
+      agentToken: store?.agentToken,
+      scanSubnets: store?.scanSubnets ?? defaultScanSubnets,
+    }
+  },
+  async ({ effects, input }) => {
+    const parsed = parseScanSubnets(input.scanSubnets)
+    if ('error' in parsed) throw new Error(scanSubnetsMessage(parsed.error))
+    if (!parsed.subnets.length)
+      throw new Error(i18n('Enter at least one network to scan.'))
+    await storeJson.merge(effects, {
+      agentToken: input.agentToken.trim(),
+      scanSubnets: parsed.subnets.join(','),
+    })
+  },
+)
