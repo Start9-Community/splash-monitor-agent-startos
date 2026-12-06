@@ -9,7 +9,7 @@
 > documentation is accurate and fully applicable — see the Documentation section of
 > `instructions.md` for links.
 
-The local agent for [Splash Monitor](https://monitor.splashpool.us): it scans the networks the user chooses for miners, reads them once a minute (read-only) and reports to the user's Monitor account. Upstream: [splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent).
+The local agent for [Splash Monitor](https://monitor.splashpool.us), a hosted service run by Splash Pool: it scans the networks the user chooses for miners, reads them once a minute (read-only) and reports to the user's Monitor account at monitor.splashpool.us. It does nothing without that account; there is no local dashboard. What it sends and what it contacts is listed in [Network Access and Interfaces](#network-access-and-interfaces). Upstream: [splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent).
 
 ---
 
@@ -69,7 +69,28 @@ None.
 
 ## Network Access and Interfaces
 
-The package exposes no interfaces and opens no ports. The agent only connects out: HTTPS to monitor.splashpool.us, and read-only HTTP GETs and CGMiner API reads (TCP 4028) to addresses in `SCAN_SUBNETS`.
+The package exposes no interfaces and opens no ports. The agent only connects out, read-only, never logging in to a device or sending a command that changes one.
+
+**What it contacts** (upstream defaults; none of the intervals can be changed from StartOS):
+
+| Target                                                | When                                                                                                 | What                                                                                                                                                                                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every address in `SCAN_SUBNETS`                       | every 30 min (`AGENT_SCAN_MINUTES`), or when Monitor's reply asks for a rescan (at most every 5 min) | HTTP GET to port 80 (AxeOS info path, then `/`: the first 64 KB is matched in memory against known miner web UIs and dropped) and a CGMiner `version` command on TCP 4028. Non-miners are contacted but not reported |
+| Each miner found                                      | every 60 s (`AGENT_POLL_SECONDS`)                                                                    | HTTP GETs of a fixed path list and the nine read-only CGMiner commands (`version`, `summary`, `stats`, `estats`, `pools`, `devs`, `devdetails`, `temps`, `fans`)                                                     |
+| Each miner's fallback pool (LAN or internet)          | every 10 min per host:port                                                                           | A TCP connect, closed at once; nothing is sent (`agent/poolcheck.mjs`)                                                                                                                                               |
+| Pool apps on private addresses that a miner points at | every 30 min per host (`AGENT_DETECT_POOLS`, on)                                                     | HTTP GETs of a fixed port/path list identifying Public Pool, DATUM Gateway, Splash Pool, Splash Proxy and AxeDGB (`agent/poolapps.mjs`). Public pool hosts are never probed                                          |
+| monitor.splashpool.us                                 | every 60 s                                                                                           | HTTPS POST of the report below, `Authorization: Bearer <token>`                                                                                                                                                      |
+
+**What it sends to Monitor** (`POST /api/agent/ingest`, `agent/agent.mjs`), all linked to the account the token belongs to:
+
+- **Readings, per miner read:** local IP, hostname, model, ASIC, algorithm, firmware, hashrate, temperatures, fans, errors, and both pool slots' host, port, protocol, username and SV2 authority key. On solo pools the pool username is usually the user's payout address.
+- **Found devices, per device seen but not read** (a recognised miner web UI with the API off or behind a login, or an unrecognised device answering on 4028): local IP, brand guess, state, which of ports 80 and 4028 answered, and the web page title (at most 80 characters).
+- **Samples, on request:** when Monitor's reply asks for one (one device per post, only a device already reported), the replies to the nine CGMiner commands and the web status, scrubbed first by `agent/scrub.mjs` (MACs, serials, IPv4/IPv6 addresses, hostnames, Wi-Fi names, pool hosts and users, passwords and wallet addresses).
+- **Check-ins, per miner read:** model, firmware, protocol, and whether the reading parsed and looked sane, for Splash Pool's public list of supported miners. No IP, device key or address.
+- **Pool apps:** per pool address on a private network, the app type, version, role, host and port; for Splash Proxy also the pool it forwards to.
+- **Fallback pool results:** whether each fallback host:port answered.
+
+Device keys are an HMAC of the miner's MAC (or IP when no MAC is readable) with the `secret` on the `main` volume, so Monitor never receives MACs. Off in this package because their variables are not set: network difficulty from the user's own nodes (`NETDIFF_*`) and relaying LAN pool data to Monitor (`RELAY_*`).
 
 The service container sits behind StartOS's NAT bridge and sees only its own `10.0.3.x` network, so interface detection would find no miners; the package therefore always sets `SCAN_SUBNETS`, which makes the agent scan exactly those networks by unicast through the NAT.
 
@@ -86,6 +107,7 @@ One user-facing action.
 - **When to run it:** at install (the critical task), when Monitor reports the token as refused, after creating a new token, or when miners are on a network not yet listed.
 - **What it changes:** `agentToken` and `scanSubnets` in `store.json`. If the service is running, the daemon restarts within seconds with the new environment.
 - **Validation:** the token must match the agent's token format (`smagent_` + 20–200 base64url characters). The networks are checked with a port of the agent's own `parseScanSubnets`: private RFC 1918 ranges only, nothing larger than `/22`, at most 8 networks, at least one. A rejected value never reaches the agent.
+- **Cost:** instant. If the service is running, the agent restarts and rescans; the health check reads _starting_ until its next report reaches Monitor, normally within a minute.
 - **Repeat safety:** safe to repeat; saving the same values changes nothing.
 - **Outputs:** none.
 
@@ -99,7 +121,7 @@ One task.
 
 ## Health Checks
 
-One check, **Monitor connection** (the `agent` daemon's readiness), read from the agent's `status.json` and `heartbeat` in `/data`. It polls every 5 s while starting and every 30 s otherwise.
+One check, **Monitor connection** (the `agent` daemon's readiness), read from the agent's `status.json` and `heartbeat` in `/data`. It polls every 5 s while starting and every 30 s otherwise. There is no fixed grace period: it stays _starting_ until the first report with the current token is accepted, so a slow first scan never shows as a failure.
 
 | Result   | Message                                              | Meaning / what to do                                                                                                           |
 | -------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -116,6 +138,8 @@ The check compares the token fingerprint in `status.json` (the agent's `tokenId`
 Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). A restore brings back the token, the networks, and the agent's `secret`, so miners keep their device IDs on Monitor. Nothing needs re-entering after a restore.
 
 ## Limitations and Differences
+
+What differs from running the upstream agent with Docker, and what has not been verified.
 
 1. The aarch64 build has not been tested on ARM hardware; only x86_64 has been installed and run on a StartOS server.
 2. Interface detection is never used: the agent scans only the networks listed in **Set up agent**.

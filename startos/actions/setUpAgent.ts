@@ -16,7 +16,7 @@ const inputSpec = InputSpec.of({
   agentToken: Value.text({
     name: i18n('Pairing token'),
     description: i18n(
-      'The agent token from the Setup page at monitor.splashpool.us (choose StartOS). It starts with smagent_.',
+      'The agent token from the Setup page at monitor.splashpool.us (choose StartOS). It starts with smagent_. It links the agent to your Splash Monitor account: everything the agent reports goes to that account.',
     ),
     required: true,
     default: null,
@@ -34,7 +34,7 @@ const inputSpec = InputSpec.of({
   scanSubnets: Value.text({
     name: i18n('Networks to scan'),
     description: i18n(
-      'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. Private ranges only, each no larger than /22, at most 8 networks.',
+      'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. The agent contacts every address in them on ports 80 and 4028 every 30 minutes, so list only the networks your miners are on. Private ranges only, each no larger than /22, at most 8 networks.',
     ),
     required: true,
     default: defaultScanSubnets,
@@ -73,7 +73,7 @@ export const setUpAgent = sdk.Action.withInput(
   async () => ({
     name: i18n('Set up agent'),
     description: i18n(
-      'Pair the agent with your Splash Monitor account and choose which networks it scans for miners.',
+      'Pair the agent with your Splash Monitor account and choose which networks it scans for miners. Once running, it sends your miners’ readings to monitor.splashpool.us, including their local IP addresses and pool usernames, which on solo pools are usually your payout address.',
     ),
     warning: null,
     allowedStatuses: 'any',
