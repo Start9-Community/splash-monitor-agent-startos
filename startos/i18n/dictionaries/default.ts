@@ -17,14 +17,14 @@ const dict = {
   'The agent token from the Setup page at monitor.splashpool.us (choose StartOS). It starts with smagent_. It links the agent to your Splash Monitor account: everything the agent reports goes to that account.': 8,
   'Paste the whole token from Monitor. It starts with smagent_.': 9,
   'Networks to scan': 10,
-  'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. The agent contacts every address in them on ports 80 and 4028 every 30 minutes, so list only the networks your miners are on. Private ranges only, each no larger than /22, at most 8 networks.': 11,
+  'Private networks your miners are on, comma-separated, for example 192.168.1.0/24. The agent probes every host address except its own, including non-miners. It uses port 80 and, if needed, port 4028. It scans at startup and about every 30 minutes, or sooner if Monitor requests a rescan. At most 8 networks, each no larger than /22.': 11,
   'Enter at most ${max} networks (you entered ${count}).': 12,
   '"${part}" is not a network like 192.168.1.0/24.': 13,
   '"${part}" is larger than /16.': 14,
   '"${part}" has ${addresses} addresses; one network can have at most ${max} (/22). Split it, for example 192.168.0.0/22,192.168.4.0/22.': 15,
   '"${part}" is not a private network (10.x, 172.16-31.x or 192.168.x).': 16,
   'Set up agent': 17,
-  'Pair the agent with your Splash Monitor account and choose which networks it scans for miners. Once running, it sends your miners’ readings to monitor.splashpool.us, including their local IP addresses and pool usernames, which on solo pools are usually your payout address.': 18,
+  'Pair the agent with your Splash Monitor account. It sends the networks it scans, details of possible miners it cannot read, and miner readings to monitor.splashpool.us. Readings include local IP addresses and pool usernames, which on solo pools are usually your payout address. See Instructions for the full list.': 18,
   'Enter at least one network to scan.': 19,
 
   // main.ts
