@@ -10,16 +10,37 @@ The agent runs in the background on your server. It has no web page of its own: 
 
 The service page shows a **Monitor connection** check, which turns green once the agent's reports are reaching your Monitor account.
 
+The agent sends reports to Splash Pool's hosted service, monitor.splashpool.us, using your account's pairing token. It starts scanning before Monitor checks the token.
+
+## What the agent sends to Splash Monitor
+
+- **Scan summaries:** the network ranges scanned, the time of the scan and how many miners it found.
+- **Miner readings:** a stable device ID, local IP address, hostname, model, firmware, hashrate, temperatures, fan speeds and errors. For primary and fallback pools, the agent sends the address, port, protocol, username and public key where available. On solo pools the username is usually your payout address.
+- **Devices the agent can't read:** a local IP address, a brand guess if available, which of ports 80 and 4028 answered and the web page title if available. A device that answers on port 4028 can be reported even if the agent can't confirm it's a miner.
+- **Samples when Monitor requests one:** replies from a discovered device's mining API and a summary of its web response. The agent filters common identifiers and credentials, but the sample can still contain identifying information.
+- **Compatibility check-ins:** model, firmware, how the agent read the device and whether the reading was valid. Splash Pool uses these for its public supported-miner list. Check-ins have no device ID or IP address field, but they go in the same report as your miner readings.
+- **Pool app checks:** the hosts checked on your network, detected apps and their ports and versions when available. For Splash Proxy, the report includes the address of the pool it forwards to.
+- **Fallback pool checks:** the fallback pool addresses and ports tested, and whether each answered.
+
+## What the agent contacts
+
+- **Hosts in Networks to scan:** the agent looks for miners at startup and about every 30 minutes, or sooner after failed reads or when Monitor requests a rescan. It uses ports 80 and 4028 and can also contact non-miners, such as a router or a NAS.
+- **Miners it found:** read-only requests about every minute.
+- **Fallback pools:** about every 10 minutes the agent opens a TCP connection and closes it without sending application data. These pools can be on your network or on the internet.
+- **Local hosts named in miners' pool settings:** requests to recognise pool apps, normally about every 30 minutes. Both kinds of pool checks can contact hosts outside Networks to scan.
+
+It never logs in to a device or changes a setting, and it opens no ports on your server.
+
 ## Getting set up
 
 1. Sign in at [monitor.splashpool.us](https://monitor.splashpool.us).
 2. Open **Setup**, choose **StartOS**, and copy the agent token it shows you (it starts with `smagent_`).
 3. On this service's page in StartOS, run the **Set up agent** action.
 4. Paste the token into **Pairing token**.
-5. Check **Networks to scan**. It is filled in with `192.168.1.0/24`; if your miners are on a different network (for example `192.168.0.x` or `10.0.0.x`), enter that network instead. You can list up to 8 networks, separated by commas.
+5. Check **Networks to scan**. It is filled in with `192.168.1.0/24`; if your miners are on a different network (for example `192.168.0.x` or `10.0.0.x`), enter that network instead. List only networks you want the agent to scan, up to 8 separated by commas.
 6. Save, then start the service.
 
-Within a few minutes **Monitor connection** shows _Connected to monitor.splashpool.us_, and your miners appear on the Monitor dashboard.
+The first report follows the first scan. **Monitor connection** turns green once Monitor accepts a report, and any miners the agent read appear on the Monitor dashboard.
 
 ## Using Splash Monitor Agent
 
@@ -37,4 +58,4 @@ Networks must be private home ranges (`10.x`, `172.16–31.x` or `192.168.x`), e
 
 ## Limitations
 
-The agent keeps a small private key on this server that turns each miner into a stable, anonymous device ID. Backups include it. If you uninstall the service without restoring a backup, the reinstalled agent gets a new key and your miners appear on Monitor as new devices; remove the old entries from the dashboard.
+The agent keeps a secret on this server to give each miner a stable device ID. Backups include the secret. If you uninstall the service without restoring a backup, the reinstalled agent gets a new secret and your miners appear on Monitor as new devices; remove the old entries from the dashboard.

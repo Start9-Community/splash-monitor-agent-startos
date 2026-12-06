@@ -5,7 +5,8 @@ export const manifest = setupManifest({
   id: 'splash-monitor-agent',
   title: 'Splash Monitor Agent',
   license: 'MIT',
-  packageRepo: 'https://github.com/SplashPool-US/splash-monitor-agent-startos',
+  packageRepo:
+    'https://github.com/Start9-Community/splash-monitor-agent-startos',
   upstreamRepo: 'https://github.com/splashpool-us/splash-monitor-agent',
   marketingUrl: 'https://monitor.splashpool.us',
   donationUrl: null,
