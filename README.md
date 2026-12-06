@@ -9,7 +9,7 @@
 > documentation is accurate and fully applicable — see the Documentation section of
 > `instructions.md` for links.
 
-The local agent for [Splash Monitor](https://monitor.splashpool.us), a hosted service run by Splash Pool: it scans the networks the user chooses for miners, reads them once a minute (read-only) and reports to the user's Monitor account at monitor.splashpool.us. It does nothing without that account; there is no local dashboard. What it sends and what it contacts is listed in [Network Access and Interfaces](#network-access-and-interfaces). Upstream: [splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent).
+The local agent for [Splash Monitor](https://monitor.splashpool.us) discovers miners and reports their readings to a hosted Splash Monitor account. It does nothing without that account, and there is no local dashboard. See [Network Access and Interfaces](#network-access-and-interfaces) for its outbound traffic. Upstream: [splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent).
 
 ---
 
@@ -47,10 +47,10 @@ The image's Docker `HEALTHCHECK` is not used; the package's own check reads the 
 
 Two volumes: the agent's state, and the package's own settings.
 
-| Volume    | Mounted at  | Contents                                                                                                              |
-| --------- | ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| `main`    | `/data`     | Agent state (`AGENT_STATE_DIR`): `secret` (turns MAC addresses into anonymous device IDs), `status.json`, `heartbeat` |
-| `startos` | not mounted | `store.json`: the pairing token and the networks to scan                                                              |
+| Volume    | Mounted at  | Contents                                                                                                 |
+| --------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `main`    | `/data`     | Agent state (`AGENT_STATE_DIR`): `secret` (used to derive stable device IDs), `status.json`, `heartbeat` |
+| `startos` | not mounted | `store.json`: the pairing token and the networks to scan                                                 |
 
 StartOS mounts volumes root-owned, so on every start the `chown` oneshot runs `chown -R 1000:1000 /data` as root before the agent, which runs as uid 1000, starts. If `chown` fails the agent does not start; the oneshot's error is in the service log.
 
@@ -69,30 +69,17 @@ None.
 
 ## Network Access and Interfaces
 
-The package exposes no interfaces and opens no ports. The agent only connects out, read-only, never logging in to a device or sending a command that changes one.
+The package exposes no interfaces and opens no ports. The service container sees its own `10.0.3.x` network behind StartOS's NAT bridge, so the package uses `SCAN_SUBNETS` instead of interface detection. This limits discovery, not the pool checks. See [the data disclosure in `instructions.md`](instructions.md#what-the-agent-sends-to-splash-monitor) for what Monitor receives.
 
-**What it contacts** (upstream defaults; none of the intervals can be changed from StartOS):
+| Target                                    | When                                                | Outbound traffic                                                                                          |
+| ----------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Hosts in `SCAN_SUBNETS`                   | At startup, about every 30 min, and on early rescan | HTTP GETs on port 80 and, if needed, CGMiner `version` on TCP 4028. The agent skips its own addresses.    |
+| Known miners                              | About every 60 s                                    | Fixed HTTP GETs or read-only CGMiner commands, depending on the device.                                   |
+| Distinct fallback pools (LAN or internet) | At most every 10 min per host and port              | A TCP connection without application data (`agent/poolcheck.mjs`).                                        |
+| Local pool hosts named in miner settings  | About every 30 min per host by default              | HTTP GETs of fixed status paths on private, loopback or link-local IPv4 addresses (`agent/poolapps.mjs`). |
+| `monitor.splashpool.us`                   | After each read cycle                               | HTTPS `POST /api/agent/ingest` with the account's pairing token.                                          |
 
-| Target                                                | When                                                                                                 | What                                                                                                                                                                                                                 |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every address in `SCAN_SUBNETS`                       | every 30 min (`AGENT_SCAN_MINUTES`), or when Monitor's reply asks for a rescan (at most every 5 min) | HTTP GET to port 80 (AxeOS info path, then `/`: the first 64 KB is matched in memory against known miner web UIs and dropped) and a CGMiner `version` command on TCP 4028. Non-miners are contacted but not reported |
-| Each miner found                                      | every 60 s (`AGENT_POLL_SECONDS`)                                                                    | HTTP GETs of a fixed path list and the nine read-only CGMiner commands (`version`, `summary`, `stats`, `estats`, `pools`, `devs`, `devdetails`, `temps`, `fans`)                                                     |
-| Each miner's fallback pool (LAN or internet)          | every 10 min per host:port                                                                           | A TCP connect, closed at once; nothing is sent (`agent/poolcheck.mjs`)                                                                                                                                               |
-| Pool apps on private addresses that a miner points at | every 30 min per host (`AGENT_DETECT_POOLS`, on)                                                     | HTTP GETs of a fixed port/path list identifying Public Pool, DATUM Gateway, Splash Pool, Splash Proxy and AxeDGB (`agent/poolapps.mjs`). Public pool hosts are never probed                                          |
-| monitor.splashpool.us                                 | every 60 s                                                                                           | HTTPS POST of the report below, `Authorization: Bearer <token>`                                                                                                                                                      |
-
-**What it sends to Monitor** (`POST /api/agent/ingest`, `agent/agent.mjs`), all linked to the account the token belongs to:
-
-- **Readings, per miner read:** local IP, hostname, model, ASIC, algorithm, firmware, hashrate, temperatures, fans, errors, and both pool slots' host, port, protocol, username and SV2 authority key. On solo pools the pool username is usually the user's payout address.
-- **Found devices, per device seen but not read** (a recognised miner web UI with the API off or behind a login, or an unrecognised device answering on 4028): local IP, brand guess, state, which of ports 80 and 4028 answered, and the web page title (at most 80 characters).
-- **Samples, on request:** when Monitor's reply asks for one (one device per post, only a device already reported), the replies to the nine CGMiner commands and the web status, scrubbed first by `agent/scrub.mjs` (MACs, serials, IPv4/IPv6 addresses, hostnames, Wi-Fi names, pool hosts and users, passwords and wallet addresses).
-- **Check-ins, per miner read:** model, firmware, protocol, and whether the reading parsed and looked sane, for Splash Pool's public list of supported miners. No IP, device key or address.
-- **Pool apps:** per pool address on a private network, the app type, version, role, host and port; for Splash Proxy also the pool it forwards to.
-- **Fallback pool results:** whether each fallback host:port answered.
-
-Device keys are an HMAC of the miner's MAC (or IP when no MAC is readable) with the `secret` on the `main` volume, so Monitor never receives MACs. Off in this package because their variables are not set: network difficulty from the user's own nodes (`NETDIFF_*`) and relaying LAN pool data to Monitor (`RELAY_*`).
-
-The service container sits behind StartOS's NAT bridge and sees only its own `10.0.3.x` network, so interface detection would find no miners; the package therefore always sets `SCAN_SUBNETS`, which makes the agent scan exactly those networks by unicast through the NAT.
+The agent derives device IDs with an HMAC of the miner's MAC address if available, otherwise its IP address. The HMAC key is `secret` on the `main` volume. Optional network difficulty (`NETDIFF_*`) and LAN relay (`RELAY_*`) are off because the package sets neither.
 
 ## Installation and First-Run Flow
 
@@ -105,9 +92,9 @@ One user-facing action.
 **Set up agent** (`set-up-agent`): pairs the agent and sets the networks to scan.
 
 - **When to run it:** at install (the critical task), when Monitor reports the token as refused, after creating a new token, or when miners are on a network not yet listed.
-- **What it changes:** `agentToken` and `scanSubnets` in `store.json`. If the service is running, the daemon restarts within seconds with the new environment.
+- **What it changes:** `agentToken` and `scanSubnets` in `store.json`.
 - **Validation:** the token must match the agent's token format (`smagent_` + 20–200 base64url characters). The networks are checked with a port of the agent's own `parseScanSubnets`: private RFC 1918 ranges only, nothing larger than `/22`, at most 8 networks, at least one. A rejected value never reaches the agent.
-- **Cost:** instant. If the service is running, the agent restarts and rescans; the health check reads _starting_ until its next report reaches Monitor, normally within a minute.
+- **Cost:** changed settings restart a running agent. The next report follows a full scan, which can take several minutes.
 - **Repeat safety:** safe to repeat; saving the same values changes nothing.
 - **Outputs:** none.
 
@@ -121,15 +108,15 @@ One task.
 
 ## Health Checks
 
-One check, **Monitor connection** (the `agent` daemon's readiness), read from the agent's `status.json` and `heartbeat` in `/data`. It polls every 5 s while starting and every 30 s otherwise. There is no fixed grace period: it stays _starting_ until the first report with the current token is accepted, so a slow first scan never shows as a failure.
+**Monitor connection** is the `agent` daemon's readiness check. It reads `status.json` and `heartbeat` every 5 s while starting and every 30 s otherwise. There is no fixed grace period: the check waits while there is no report result for the current token, but a failed first report can turn it red. After a restart with the same token, it can still show the previous result until the agent writes status again.
 
 | Result   | Message                                              | Meaning / what to do                                                                                                           |
 | -------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| starting | Waiting for the first report to Monitor              | No report with the current token yet. The first one follows the first scan; normally under a minute.                           |
-| success  | Connected to monitor.splashpool.us                   | Monitor accepted a report with the current token within the last 10 minutes (the upstream image's own healthy rule).           |
-| failure  | Monitor refused the pairing token…                   | Monitor answered 401/403: the token was deleted or is wrong. Create a new one and run **Set up agent**.                        |
-| failure  | Cannot reach monitor.splashpool.us: …                | The last post failed: `fetch failed` for no route or DNS, or the HTTP status Monitor returned. The agent retries every minute. |
-| failure  | No report has reached Monitor in the last 10 minutes | The agent was connected but its loop has stalled. Restart the service; check the logs.                                         |
+| starting | Waiting for the first report to Monitor              | No saved report result for the current token. The first attempt follows the first scan.                                        |
+| success  | Connected to monitor.splashpool.us                   | Monitor accepted a report with the current token within the last 10 minutes, even if a more recent attempt failed.             |
+| failure  | Monitor refused the pairing token…                   | Monitor answered 401/403. Create a new token and run **Set up agent**.                                                         |
+| failure  | Cannot reach monitor.splashpool.us: …                | The last attempt failed. Check the service log for the network error or HTTP status. The agent retries on the next read cycle. |
+| failure  | No report has reached Monitor in the last 10 minutes | No fresh heartbeat after a successful report. Check the logs, and restart the service if the agent has stopped reporting.      |
 
 The check compares the token fingerprint in `status.json` (the agent's `tokenId`, a SHA-256 prefix) with the current token's, so a status left over from an earlier token is never shown as connected. Successful reports are not logged by the agent; failures are (`post failed: …`, `post: HTTP …`). Each scan logs `scan <networks>: N addresses, M miners, …`.
 

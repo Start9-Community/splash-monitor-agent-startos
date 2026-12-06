@@ -1,8 +1,7 @@
 # Security Policy
 
-This policy covers the Splash Monitor Agent StartOS package: the code in this repository, and how
-it configures and runs Splash Monitor Agent. Splash Pool also maintains the agent itself, so a
-vulnerability in the agent or in Splash Monitor goes to the same address.
+This policy covers the Splash Monitor Agent StartOS package: the code in this repository and how
+it configures and runs Splash Monitor Agent.
 
 ## Reporting a vulnerability
 
