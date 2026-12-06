@@ -34,7 +34,7 @@ const inputSpec = InputSpec.of({
   scanSubnets: Value.text({
     name: i18n('Networks to scan'),
     description: i18n(
-      'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. To look for miners, the agent contacts every address in them on ports 80 and 4028 at startup and about every 30 minutes, or sooner if Monitor requests a rescan. Private ranges only, each no larger than /22, at most 8 networks.',
+      'Private networks your miners are on, comma-separated, for example 192.168.1.0/24. The agent probes every host address except its own, including non-miners. It uses port 80 and, if needed, port 4028. It scans at startup and about every 30 minutes, or sooner if Monitor requests a rescan. At most 8 networks, each no larger than /22.',
     ),
     required: true,
     default: defaultScanSubnets,

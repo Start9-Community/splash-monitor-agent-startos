@@ -17,7 +17,7 @@ const dict = {
   'The agent token from the Setup page at monitor.splashpool.us (choose StartOS). It starts with smagent_. It links the agent to your Splash Monitor account: everything the agent reports goes to that account.': 8,
   'Paste the whole token from Monitor. It starts with smagent_.': 9,
   'Networks to scan': 10,
-  'The home networks your miners are on, comma-separated, for example 192.168.1.0/24. To look for miners, the agent contacts every address in them on ports 80 and 4028 at startup and about every 30 minutes, or sooner if Monitor requests a rescan. Private ranges only, each no larger than /22, at most 8 networks.': 11,
+  'Private networks your miners are on, comma-separated, for example 192.168.1.0/24. The agent probes every host address except its own, including non-miners. It uses port 80 and, if needed, port 4028. It scans at startup and about every 30 minutes, or sooner if Monitor requests a rescan. At most 8 networks, each no larger than /22.': 11,
   'Enter at most ${max} networks (you entered ${count}).': 12,
   '"${part}" is not a network like 192.168.1.0/24.': 13,
   '"${part}" is larger than /16.': 14,

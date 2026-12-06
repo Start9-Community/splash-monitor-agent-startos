@@ -9,7 +9,7 @@
 > documentation is accurate and fully applicable — see the Documentation section of
 > `instructions.md` for links.
 
-The local agent for [Splash Monitor](https://monitor.splashpool.us) discovers miners and reports their readings to a hosted Splash Monitor account. It does nothing without that account, and there is no local dashboard. See [Network Access and Interfaces](#network-access-and-interfaces) for its outbound traffic. Upstream: [splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent).
+The local agent for [Splash Monitor](https://monitor.splashpool.us) discovers miners and sends readings to the hosted dashboard. Viewing reports requires a Splash Monitor account; the agent has no local dashboard. See [Network Access and Interfaces](#network-access-and-interfaces) for its outbound traffic. Upstream: [splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent).
 
 ---
 
