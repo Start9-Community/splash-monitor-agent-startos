@@ -1,7 +1,10 @@
 # Security Policy
 
-This policy covers the Splash Monitor Agent StartOS package: the code in this repository and how
-it configures and runs Splash Monitor Agent.
+This policy covers the Splash Monitor Agent StartOS package: the code in this repository, any
+patches it carries, and how it configures and runs Splash Monitor Agent. A vulnerability in
+Splash Monitor Agent itself belongs with its upstream project,
+[splashpool-us/splash-monitor-agent](https://github.com/splashpool-us/splash-monitor-agent),
+which is maintained by the same team; report it to the same address below.
 
 ## Reporting a vulnerability
 
