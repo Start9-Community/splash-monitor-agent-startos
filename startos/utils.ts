@@ -4,6 +4,7 @@ export const monitorUrl = 'https://monitor.splashpool.us'
 export const agentStateDir = '/data'
 /** The image's `node` user, which the agent runs as. */
 export const agentUid = 1000
+/** Used when the server's own network can't be read (see `suggestScanSubnets`). */
 export const defaultScanSubnets = '192.168.1.0/24'
 
 /** Matches the agent's TOKEN_RE (agent/statefile.mjs). */
@@ -81,6 +82,28 @@ export function parseScanSubnets(
     if (!subnets.includes(cidr)) subnets.push(cidr)
   }
   return { subnets }
+}
+
+/**
+ * The networks to suggest in "Set up agent": the /24 around each of the server's own private IPv4 addresses, on the
+ * gateway the agent's traffic leaves through if it has one, otherwise on any. StartOS gives a service the address but
+ * not the prefix length, so /24 is an assumption the user can correct. VPN gateways (`wg*`) and the container bridge
+ * are never suggested: miners aren't there. Null when nothing fits.
+ */
+export function suggestScanSubnets(
+  addresses: { ip: string; gateway: string }[],
+  outbound: string | null,
+): string | null {
+  const lan = addresses.filter(
+    (a) =>
+      isPrivateIPv4(a.ip) && a.gateway !== 'lxcbr0' && !/^wg/.test(a.gateway),
+  )
+  const preferred = lan.filter((a) => a.gateway === outbound)
+  const cidrs = (preferred.length ? preferred : lan).map(
+    (a) => `${intToIp(Math.floor(ipToInt(a.ip)! / 256) * 256)}/24`,
+  )
+  const unique = [...new Set(cidrs)].slice(0, MAX_SCAN_SUBNETS)
+  return unique.length ? unique.join(',') : null
 }
 
 export { MAX_SCAN_HOSTS, MAX_SCAN_SUBNETS }

@@ -37,7 +37,7 @@ The package runs the upstream image unmodified, pinned by tag and digest in `sta
 | What         | Value                                                                             |
 | ------------ | --------------------------------------------------------------------------------- |
 | Image        | `ghcr.io/splashpool-us/splash-monitor-agent`, upstream, unmodified                |
-| Arch         | x86_64, aarch64 (the aarch64 build is untested on hardware)                       |
+| Arch         | x86_64, aarch64                                                                   |
 | Entrypoint   | The image's own (`node agent/index.mjs`), run as the image user `node` (uid 1000) |
 | Subcontainer | `agent-sub`: the oneshot `chown` (as root), then the daemon `agent`               |
 
@@ -47,10 +47,10 @@ The image's Docker `HEALTHCHECK` is not used; the package's own check reads the 
 
 Two volumes: the agent's state, and the package's own settings.
 
-| Volume    | Mounted at  | Contents                                                                                                 |
-| --------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `main`    | `/data`     | Agent state (`AGENT_STATE_DIR`): `secret` (used to derive stable device IDs), `status.json`, `heartbeat` |
-| `startos` | not mounted | `store.json`: the pairing token and the networks to scan                                                 |
+| Volume    | Mounted at  | Contents                                                                                                                                                                         |
+| --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`    | `/data`     | Agent state (`AGENT_STATE_DIR`): `secret` (used to derive stable device IDs), `status.json`, `heartbeat`, and `miner-passwords.json` once a miner password is entered on Monitor |
+| `startos` | not mounted | `store.json`: the pairing token and the networks to scan                                                                                                                         |
 
 StartOS mounts volumes root-owned, so on every start the `chown` oneshot runs `chown -R 1000:1000 /data` as root before the agent, which runs as uid 1000, starts. If `chown` fails the agent does not start; the oneshot's error is in the service log.
 
@@ -71,13 +71,16 @@ None.
 
 The package exposes no interfaces and opens no ports. The service container sees its own `10.0.3.x` network behind StartOS's NAT bridge, so the package uses `SCAN_SUBNETS` instead of interface detection. This limits discovery, not the pool checks. See [the data disclosure in `instructions.md`](instructions.md#what-the-agent-sends-to-splash-monitor) for what Monitor receives.
 
-| Target                                    | When                                                | Outbound traffic                                                                                          |
-| ----------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Hosts in `SCAN_SUBNETS`                   | At startup, about every 30 min, and on early rescan | HTTP GETs on port 80 and, if needed, CGMiner `version` on TCP 4028. The agent skips its own addresses.    |
-| Known miners                              | About every 60 s                                    | Fixed HTTP GETs or read-only CGMiner commands, depending on the device.                                   |
-| Distinct fallback pools (LAN or internet) | At most every 10 min per host and port              | A TCP connection without application data (`agent/poolcheck.mjs`).                                        |
-| Local pool hosts named in miner settings  | About every 30 min per host by default              | HTTP GETs of fixed status paths on private, loopback or link-local IPv4 addresses (`agent/poolapps.mjs`). |
-| `monitor.splashpool.us`                   | After each read cycle                               | HTTPS `POST /api/agent/ingest` with the account's pairing token.                                          |
+| Target                                                                                  | When                                                | Outbound traffic                                                                                                                                                  |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosts in `SCAN_SUBNETS`                                                                 | At startup, about every 30 min, and on early rescan | HTTP GETs on port 80 and, if needed, CGMiner `version` on TCP 4028. The agent skips its own addresses.                                                            |
+| Known miners                                                                            | About every 60 s                                    | Fixed HTTP GETs or read-only CGMiner commands, depending on the device.                                                                                           |
+| Distinct fallback pools, and the main pool of a miner on its fallback (LAN or internet) | At most every 10 min per host and port              | A TCP connection without application data (`agent/poolcheck.mjs`).                                                                                                |
+| Local pool hosts named in miner settings                                                | About every 30 min per host by default              | HTTP GETs of fixed status paths on private, loopback or link-local IPv4 addresses (`agent/poolapps.mjs`), including Splash's LAN relays on ports 34346 and 34347. |
+| Splash Proxies found by that check                                                      | After each read cycle                               | HTTP GET of `/status` on port 34256 (`agent/poolapps.mjs`).                                                                                                       |
+| `monitor.splashpool.us`                                                                 | After each read cycle                               | HTTPS `POST /api/agent/ingest` with the account's pairing token.                                                                                                  |
+
+Miner passwords (AxeOS 2.16 and later) are opt-in per miner: the user enters one on Monitor, Monitor returns it once in its reply to a report, and the agent stores it in `miner-passwords.json` (mode 600) on the `main` volume. It is sent only to that miner, as HTTP Basic authentication on `GET /api/system/info`, and is never logged or sent back to Monitor (`agent/minerauth.mjs`).
 
 The agent derives device IDs with an HMAC of the miner's MAC address if available, otherwise its IP address. The HMAC key is `secret` on the `main` volume. Optional network difficulty (`NETDIFF_*`) and LAN relay (`RELAY_*`) are off because the package sets neither.
 
@@ -94,6 +97,7 @@ One user-facing action.
 - **When to run it:** at install (the critical task), when Monitor reports the token as refused, after creating a new token, or when miners are on a network not yet listed.
 - **What it changes:** `agentToken` and `scanSubnets` in `store.json`.
 - **Validation:** the token must match the agent's token format (`smagent_` + 20–200 base64url characters). The networks are checked with a port of the agent's own `parseScanSubnets`: private RFC 1918 ranges only, nothing larger than `/22`, at most 8 networks, at least one. A rejected value never reaches the agent.
+- **Suggested networks:** until networks are saved, the form is filled in with the `/24` around the server's own private IPv4 address, read from the StartOS `admin` host. Addresses on the service's outbound gateway come first; VPN gateways and the container bridge are skipped. StartOS doesn't give services the prefix length, so `/24` is an assumption. If no address can be read, the form shows `192.168.1.0/24`. Saved networks are never replaced.
 - **Cost:** changed settings restart a running agent. The next report follows a full scan, which can take several minutes.
 - **Repeat safety:** safe to repeat; saving the same values changes nothing.
 - **Outputs:** none.
@@ -122,13 +126,13 @@ The check compares the token fingerprint in `status.json` (the agent's `tokenId`
 
 ## Backups and Restore
 
-Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). A restore brings back the token, the networks, and the agent's `secret`, so miners keep their device IDs on Monitor. Nothing needs re-entering after a restore.
+Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). A restore brings back the token, the networks, the agent's `secret`, so miners keep their device IDs on Monitor, and any saved miner passwords. Nothing needs re-entering after a restore.
 
 ## Limitations and Differences
 
 What differs from running the upstream agent with Docker, and what has not been verified.
 
-1. The aarch64 build has not been tested on ARM hardware; only x86_64 has been installed and run on a StartOS server.
+1. On ARM, the package has been tested only on a Raspberry Pi 4 (version 1.12.0:3).
 2. Interface detection is never used: the agent scans only the networks listed in **Set up agent**.
 3. Upstream's optional settings (poll and scan intervals, pool app detection switch, `NETDIFF_*`, `RELAY_*`) cannot be set; upstream defaults apply.
 4. The upstream settings page (`agent/ui.mjs`) is not run; the token is entered in the **Set up agent** action.
