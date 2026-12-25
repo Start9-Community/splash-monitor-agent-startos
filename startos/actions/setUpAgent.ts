@@ -1,3 +1,4 @@
+import { T } from '@start9labs/start-sdk'
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
@@ -7,6 +8,7 @@ import {
   ScanSubnetsError,
   defaultScanSubnets,
   parseScanSubnets,
+  suggestScanSubnets,
   tokenPattern,
 } from '../utils'
 
@@ -42,6 +44,27 @@ const inputSpec = InputSpec.of({
   }),
 })
 
+/** The server's own network, read from the addresses of the StartOS admin host. Any failure: the fixed default. */
+async function suggestedScanSubnets(effects: T.Effects): Promise<string> {
+  try {
+    const [host, outbound] = await Promise.all([
+      sdk.host.get(effects, { packageId: 'start-os', hostId: 'admin' }).once(),
+      effects.getOutboundGateway({}).catch(() => null),
+    ])
+    const addresses = Object.values(host?.bindings ?? {}).flatMap((b) =>
+      b.addresses.available.flatMap((a) =>
+        a.metadata.kind === 'ipv4' && !a.public
+          ? [{ ip: a.hostname, gateway: a.metadata.gateway }]
+          : [],
+      ),
+    )
+    return suggestScanSubnets(addresses, outbound) ?? defaultScanSubnets
+  } catch (e) {
+    console.warn("Could not read the server's network, using the default:", e)
+    return defaultScanSubnets
+  }
+}
+
 function scanSubnetsMessage(e: ScanSubnetsError): string {
   switch (e.kind) {
     case 'too-many':
@@ -73,7 +96,7 @@ export const setUpAgent = sdk.Action.withInput(
   async () => ({
     name: i18n('Set up agent'),
     description: i18n(
-      'Pair the agent with your Splash Monitor account. It sends the networks it scans, details of possible miners it cannot read, and miner readings to monitor.splashpool.us. Readings include local IP addresses and pool usernames, which on solo pools are usually your payout address. See Instructions for the full list.',
+      "Pair the agent with your Splash Monitor account. It sends the networks it scans, details of possible miners it cannot read, and miner readings to monitor.splashpool.us. Readings include local IP addresses and pool usernames, which on solo pools are usually your payout address. If you use Splash Proxy, it also sends the proxy's status and data on the miners connected to it. See Instructions for the full list.",
     ),
     warning: null,
     allowedStatuses: 'any',
@@ -81,11 +104,11 @@ export const setUpAgent = sdk.Action.withInput(
     visibility: 'enabled',
   }),
   inputSpec,
-  async () => {
+  async ({ effects }) => {
     const store = await storeJson.read().once()
     return {
       agentToken: store?.agentToken,
-      scanSubnets: store?.scanSubnets ?? defaultScanSubnets,
+      scanSubnets: store?.scanSubnets ?? (await suggestedScanSubnets(effects)),
     }
   },
   async ({ effects, input }) => {

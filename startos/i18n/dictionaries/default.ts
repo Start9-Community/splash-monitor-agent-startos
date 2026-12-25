@@ -24,7 +24,7 @@ const dict = {
   '"${part}" has ${addresses} addresses; one network can have at most ${max} (/22). Split it, for example 192.168.0.0/22,192.168.4.0/22.': 15,
   '"${part}" is not a private network (10.x, 172.16-31.x or 192.168.x).': 16,
   'Set up agent': 17,
-  'Pair the agent with your Splash Monitor account. It sends the networks it scans, details of possible miners it cannot read, and miner readings to monitor.splashpool.us. Readings include local IP addresses and pool usernames, which on solo pools are usually your payout address. See Instructions for the full list.': 18,
+  "Pair the agent with your Splash Monitor account. It sends the networks it scans, details of possible miners it cannot read, and miner readings to monitor.splashpool.us. Readings include local IP addresses and pool usernames, which on solo pools are usually your payout address. If you use Splash Proxy, it also sends the proxy's status and data on the miners connected to it. See Instructions for the full list.": 18,
   'Enter at least one network to scan.': 19,
 
   // main.ts

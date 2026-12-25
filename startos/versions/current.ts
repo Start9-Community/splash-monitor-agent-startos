@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '1.12.0:3',
+  version: '1.13.0:0',
   releaseNotes: {
     en_US:
-      'Initial release for StartOS. Pair the agent with the "Set up agent" action, choose the networks it scans, and see its connection to Monitor on the service dashboard.',
+      'Updates the agent to 1.13.0. Monitor can now show Splash Proxy health, and the agent recognizes Splash LAN relays. On a fresh install, “Set up agent” suggests /24 scan ranges based on the server’s addresses. Check the ranges before saving.',
     es_ES:
-      'Primera versión para StartOS. Empareja el agente con la acción "Configurar agente", elige las redes que escanea y consulta su conexión con Monitor en el panel del servicio.',
+      'Actualiza el agente a la versión 1.13.0. Monitor ya puede mostrar el estado de Splash Proxy y el agente reconoce los relés LAN de Splash. En una instalación nueva, «Configurar agente» sugiere rangos /24 a partir de las direcciones del servidor. Comprueba los rangos antes de guardar.',
     de_DE:
-      'Erste Version für StartOS. Verbinde den Agent mit der Aktion „Agent einrichten“, wähle die zu scannenden Netze und sieh seine Verbindung zu Monitor im Dashboard des Dienstes.',
+      'Aktualisiert den Agenten auf 1.13.0. Monitor kann jetzt den Zustand von Splash Proxy anzeigen, und der Agent erkennt Splash-LAN-Relays. Bei einer Neuinstallation schlägt „Agent einrichten“ anhand der Serveradressen /24-Netze vor. Prüfe die Netze vor dem Speichern.',
     pl_PL:
-      'Pierwsze wydanie dla StartOS. Sparuj agenta akcją „Skonfiguruj agenta”, wybierz skanowane sieci i sprawdzaj jego połączenie z Monitor na pulpicie usługi.',
+      'Aktualizuje agenta do wersji 1.13.0. Monitor może teraz wyświetlać stan Splash Proxy, a agent rozpoznaje przekaźniki LAN Splash. Przy nowej instalacji „Skonfiguruj agenta” proponuje zakresy /24 na podstawie adresów serwera. Sprawdź zakresy przed zapisaniem.',
     fr_FR:
-      'Première version pour StartOS. Associez l’agent avec l’action « Configurer l’agent », choisissez les réseaux qu’il analyse et suivez sa connexion à Monitor sur le tableau de bord du service.',
+      'Met à jour l’agent vers la version 1.13.0. Monitor peut désormais afficher l’état de Splash Proxy, et l’agent reconnaît les relais LAN de Splash. Lors d’une nouvelle installation, « Configurer l’agent » propose des plages /24 d’après les adresses du serveur. Vérifiez les plages avant d’enregistrer.',
   },
   migrations: {
     up: async ({ effects }) => {},
