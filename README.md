@@ -133,7 +133,7 @@ Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). A restore br
 
 What differs from running the upstream agent with Docker, and what has not been verified.
 
-1. An earlier package was tested on a Raspberry Pi 4; the pinned aarch64 image has not been tested on ARM hardware.
+1. The 1.13.0 package was tested on a Raspberry Pi 4. This version has not been tested on StartOS on ARM hardware.
 2. Interface detection is never used: the agent scans only the networks listed in **Set up agent**.
 3. Upstream's optional settings (poll and scan intervals, pool app detection switch, Miner control, `NETDIFF_*`, `RELAY_*`) cannot be set; upstream defaults apply.
 4. The upstream settings page (`agent/ui.mjs`) is not run; the token is entered in the **Set up agent** action.

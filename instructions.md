@@ -32,7 +32,7 @@ The agent sends reports to Splash Pool's hosted service, monitor.splashpool.us, 
 - **Hosts in Networks to scan:** the agent looks for miners at startup and about every 30 minutes, or sooner after failed reads or when Monitor requests a rescan. It uses ports 80 and 4028 and can also contact non-miners, such as a router or a NAS.
 - **Miners it found:** read-only requests about every minute.
 - **Fallback pools:** the agent opens a TCP connection at most once every 10 minutes per address and port, then closes it without sending application data. These pools can be on your network or on the internet.
-- **Local hosts named in miners' pool settings:** requests to recognise pool apps, normally about every 30 minutes. If it finds a Splash Proxy, or a pool app that runs on your own node, it reads that app's status pages about every minute. If it doesn't recognise the app, it tries a fixed list of web ports and status pages on that host, at most once a day and again when you ask for a report. All these of pool checks can contact hosts outside Networks to scan.
+- **Local hosts named in miners' pool settings:** requests to recognise pool apps, normally about every 30 minutes. If it finds a Splash Proxy, or a pool app that runs on your own node, it reads that app's status pages about every minute. If it doesn't recognise the app, it tries a fixed list of web ports and status pages on that host, at most once a day and again when you ask for a report. All of these pool checks can contact hosts outside Networks to scan.
 
 It never logs in to a device or changes a setting, and it opens no ports on your server. (The agent's optional Miner control, which can change a LuxOS miner's hashrate split, is off and can't be turned on in this package.)
 
