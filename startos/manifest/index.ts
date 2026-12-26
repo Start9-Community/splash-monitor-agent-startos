@@ -16,7 +16,7 @@ export const manifest = setupManifest({
     agent: {
       source: {
         dockerTag:
-          'ghcr.io/splashpool-us/splash-monitor-agent:1.16.0@sha256:PENDING',
+          'ghcr.io/splashpool-us/splash-monitor-agent:1.16.0@sha256:58fd1c642f62acbabc946cdc9dc2ee5bebe9b66e7dc92f8303a34652310254b9',
       },
       arch: ['x86_64', 'aarch64'],
     },
