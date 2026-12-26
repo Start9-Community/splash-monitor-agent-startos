@@ -61,7 +61,7 @@ The package owns one file and reads two the agent writes. The agent has no confi
 - **`store.json`** (`startos` volume, JSON): `agentToken` and `scanSubnets`. Written only by the **Set up agent** action, which stores the token trimmed and the networks normalized (host bits cleared, duplicates dropped, comma-joined). Never rewritten otherwise; a hand edit survives but is not validated, and an invalid `scanSubnets` makes the agent exit with code 3 on start.
 - **`status.json`** and **`heartbeat`** (`main` volume): written by the agent after each report; the package only reads them for the health check.
 
-Environment variables set by the package on every start (from `store.json`, read reactively, so changing it restarts the daemon): `AGENT_TOKEN`, `SCAN_SUBNETS`, plus the fixed `AGENT_URL=https://monitor.splashpool.us` and `AGENT_STATE_DIR=/data`. All other upstream variables (`AGENT_POLL_SECONDS`, `AGENT_SCAN_MINUTES`, `AGENT_DETECT_POOLS`, the `NETDIFF_*` and `RELAY_*` options) are left at upstream defaults and cannot be set from StartOS.
+Environment variables set by the package on every start (from `store.json`, read reactively, so changing it restarts the daemon): `AGENT_TOKEN`, `SCAN_SUBNETS`, plus the fixed `AGENT_URL=https://monitor.splashpool.us` and `AGENT_STATE_DIR=/data`. All other upstream variables (`AGENT_POLL_SECONDS`, `AGENT_SCAN_MINUTES`, `AGENT_DETECT_POOLS`, `AGENT_MINER_CONTROL`, the `NETDIFF_*` and `RELAY_*` options) are left at upstream defaults and cannot be set from StartOS.
 
 ## Dependencies
 
@@ -77,10 +77,13 @@ The package exposes no interfaces and opens no ports. The service container sees
 | Known miners                             | About every 60 s                                    | Fixed HTTP GETs or read-only CGMiner commands, depending on the device.                                                                                         |
 | Distinct fallback pools (LAN or internet) | At most every 10 min per host and port              | A TCP connection without application data (`agent/poolcheck.mjs`).                                                                                             |
 | Local pool hosts named in miner settings | About every 30 min per host by default              | HTTP GETs of fixed status paths on private, loopback or link-local IPv4 addresses (`agent/poolapps.mjs`), including Splash's LAN relays on ports 34346 and 34347. |
+| Pool apps on the user's own node         | After each read cycle                               | HTTP GETs of the app's node and block status pages (`agent/poolapps.mjs`): DATUM gateway, AxeDGB, FracAttack, ckpool-type BCH app.                               |
+| Local pool hosts with an unknown app     | At most daily, and when the user asks for a report  | TCP connects to a fixed list of web ports, then HTTP GETs of fixed paths (`agent/appreport.mjs`), at most 40 per look. Never the pool port itself.                |
+| The container's own address              | Every 5 min                                         | TCP connects and HTTP GETs of the known pool apps' status pages (`agent/homeapps.mjs`).                                                                         |
 | Splash Proxies found by that check       | After each read cycle                               | HTTP GET of `/status` on port 34256 (`agent/poolapps.mjs`).                                                                                                      |
 | `monitor.splashpool.us`                   | After each read cycle                               | HTTPS `POST /api/agent/ingest` with the account's pairing token.                                                                                                 |
 
-The agent derives device IDs with an HMAC of the miner's MAC address if available, otherwise its IP address. The HMAC key is `secret` on the `main` volume. Optional network difficulty (`NETDIFF_*`) and LAN relay (`RELAY_*`) are off because the package sets neither.
+The agent derives device IDs with an HMAC of the miner's MAC address if available, otherwise its IP address. The HMAC key is `secret` on the `main` volume. Miner control (`AGENT_MINER_CONTROL`, LuxOS `groupquota`: the agent's only command that changes a miner) is off by default, and the package neither sets it nor runs the settings page that can turn it on. Optional network difficulty (`NETDIFF_*`) and LAN relay (`RELAY_*`) are off because the package sets neither.
 
 ## Installation and First-Run Flow
 
@@ -132,7 +135,7 @@ What differs from running the upstream agent with Docker, and what has not been 
 
 1. An earlier package was tested on a Raspberry Pi 4; the pinned aarch64 image has not been tested on ARM hardware.
 2. Interface detection is never used: the agent scans only the networks listed in **Set up agent**.
-3. Upstream's optional settings (poll and scan intervals, pool app detection switch, `NETDIFF_*`, `RELAY_*`) cannot be set; upstream defaults apply.
+3. Upstream's optional settings (poll and scan intervals, pool app detection switch, Miner control, `NETDIFF_*`, `RELAY_*`) cannot be set; upstream defaults apply.
 4. The upstream settings page (`agent/ui.mjs`) is not run; the token is entered in the **Set up agent** action.
 5. Uninstalling deletes the `secret`. A reinstall without a restore gives the agent a new one, and miners appear on Monitor as new devices.
 
