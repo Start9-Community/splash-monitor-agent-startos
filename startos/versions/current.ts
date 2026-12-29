@@ -1,7 +1,7 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '1.17.0:0',
+  version: '1.17.0:1',
   releaseNotes: {
     en_US:
       'Updates the agent from 1.16.0 to 1.17.0 and finds pool apps through StartOS. The package now asks StartOS whether Public Pool is installed on this server and where it answers; if it is, the agent reads its status page about every minute and Monitor lists it under Nodes & Pools. The agent no longer searches its own container for pool apps. Data change: the agent now sends your server’s address on your home network instead of its container’s address, even if no pool app is installed, and for Public Pool the app type and whether it is running. New switch in Set up agent: Pool app detection, on by default; turn it off to stop all reading of pool apps and nodes. Miner control is now forced off by the package. See Instructions for the full list.',

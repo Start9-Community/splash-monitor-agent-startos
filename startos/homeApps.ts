@@ -7,6 +7,8 @@ import { pickServerIp } from './utils'
  * `hostId` and `internalPort` are the binding that serves the page: Public Pool's web UI (nginx on 80) proxies `/api/`
  * to the pool's API, where the agent reads `/api/info`. They follow public-pool-startos (`startos/interfaces.ts`,
  * `startos/utils.ts`); StartOS picks the port other services reach it on, so it is read here, never assumed.
+ * They are written here, not imported: public-pool-startos builds against start-sdk 5 and pulls in bitcoin-core-startos,
+ * and this package is on start-sdk 4.1. Import `mainHostId` and `uiPort` from it once the SDK versions match.
  */
 const poolPackages = [
   {
