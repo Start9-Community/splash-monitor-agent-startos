@@ -1,4 +1,6 @@
+import { T } from '@start9labs/start-sdk'
 import { createHash } from 'node:crypto'
+import { sdk } from './sdk'
 
 export const monitorUrl = 'https://monitor.splashpool.us'
 export const agentStateDir = '/data'
@@ -84,6 +86,43 @@ export function parseScanSubnets(
   return { subnets }
 }
 
+type LanAddress = { ip: string; gateway: string }
+
+/** Private IPv4 addresses, excluding WireGuard and the container bridge. */
+export function serverLanAddresses<A>(
+  effects: T.Effects,
+  map: (addresses: LanAddress[]) => A,
+) {
+  return sdk.host.get(
+    effects,
+    { packageId: 'start-os', hostId: 'admin' },
+    (host) => {
+      const addresses = Object.values(host?.bindings ?? {}).flatMap(
+        (binding) => binding.addresses.available,
+      )
+      return map(
+        addresses.flatMap(({ hostname, metadata, public: isPublic }) =>
+          metadata.kind === 'ipv4' &&
+          !isPublic &&
+          isPrivateIPv4(hostname) &&
+          metadata.gateway !== 'lxcbr0' &&
+          !/^wg/.test(metadata.gateway)
+            ? [{ ip: hostname, gateway: metadata.gateway }]
+            : [],
+        ),
+      )
+    },
+  )
+}
+
+function preferGateway(
+  addresses: LanAddress[],
+  outbound: string | null,
+): LanAddress[] {
+  const preferred = addresses.filter((a) => a.gateway === outbound)
+  return preferred.length ? preferred : addresses
+}
+
 /**
  * The networks to suggest in "Set up agent": the /24 around each of the server's own private IPv4 addresses, on the
  * gateway the agent's traffic leaves through if it has one, otherwise on any. StartOS gives a service the address but
@@ -91,34 +130,43 @@ export function parseScanSubnets(
  * are never suggested: miners aren't there. Null when nothing fits.
  */
 export function suggestScanSubnets(
-  addresses: { ip: string; gateway: string }[],
+  addresses: LanAddress[],
   outbound: string | null,
 ): string | null {
-  const lan = addresses.filter(
-    (a) =>
-      isPrivateIPv4(a.ip) && a.gateway !== 'lxcbr0' && !/^wg/.test(a.gateway),
-  )
-  const preferred = lan.filter((a) => a.gateway === outbound)
-  const cidrs = (preferred.length ? preferred : lan).map(
+  const cidrs = preferGateway(addresses, outbound).map(
     (a) => `${intToIp(Math.floor(ipToInt(a.ip)! / 256) * 256)}/24`,
   )
   const unique = [...new Set(cidrs)].slice(0, MAX_SCAN_SUBNETS)
   return unique.length ? unique.join(',') : null
 }
 
-/**
- * The server's own address on the home network: a private IPv4 address on the gateway the agent's traffic leaves
- * through if it has one, otherwise the first. Never a VPN gateway (`wg*`) or the container bridge. Null when none fits.
- */
-export function pickServerIp(
-  addresses: { ip: string; gateway: string }[],
-  outbound: string | null,
-): string | null {
-  const lan = addresses.filter(
-    (a) =>
-      isPrivateIPv4(a.ip) && a.gateway !== 'lxcbr0' && !/^wg/.test(a.gateway),
-  )
-  return (lan.find((a) => a.gateway === outbound) ?? lan[0])?.ip ?? null
+/** The LAN address reported to Monitor. Null leaves the agent's fallback in effect. */
+export async function watchServerIp(effects: T.Effects): Promise<string | null> {
+  try {
+    const outbound = await sdk
+      .getOutboundGateway(effects)
+      .const()
+      .catch(() => null)
+    return await serverLanAddresses(
+      effects,
+      (addresses) => preferGateway(addresses, outbound)[0]?.ip ?? null,
+    ).const()
+  } catch (e) {
+    console.warn("Could not read the server's address:", e)
+    return null
+  }
 }
+
+/** `AGENT_HOME_APPS` accepts IPv4 literals, not bridge hostnames. */
+export const watchPublicPoolAddress = (effects: T.Effects) =>
+  sdk.host
+    .getBridgeAddress(effects, {
+      packageId: 'public-pool',
+      // The Public Pool UI binding proxies /api/info to the pool API.
+      hostId: 'main',
+      internalPort: 80,
+      ssl: false,
+    })
+    .const()
 
 export { MAX_SCAN_HOSTS, MAX_SCAN_SUBNETS }

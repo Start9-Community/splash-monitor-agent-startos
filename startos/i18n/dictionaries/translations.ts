@@ -24,7 +24,7 @@ export default {
     19: 'Introduce al menos una red a escanear.',
     20: 'El agente no está configurado: ejecuta la acción "Configurar agente"',
     21: 'Detección de apps de pool',
-    22: 'Activada: el agente lee las páginas de estado de las apps de pool y los nodos de tu red (los que usan tus mineros, y Public Pool en este servidor) y envía su estado a Monitor. Desactivada: nunca las lee, y Monitor borra lo que tenía. Los mineros se leen en ambos casos.',
+    22: 'Activada: el agente envía a Monitor el estado de las apps de pool y los nodos, así como la dirección privada de este servidor en la red local cuando está disponible, incluso si no tienes Public Pool. Desactivada: el agente deja de consultar y enviar ese estado y pide a Monitor que lo borre. Las lecturas de los mineros y las comprobaciones de conexión a los pools continúan en ambos casos.',
   },
   de_DE: {
     0: 'Verbindung zu Monitor',
@@ -49,7 +49,7 @@ export default {
     19: 'Gib mindestens ein zu scannendes Netz ein.',
     20: 'Der Agent ist nicht eingerichtet: führe die Aktion „Agent einrichten“ aus',
     21: 'Pool-App-Erkennung',
-    22: 'Ein: Der Agent liest die Statusseiten der Pool-Apps und Nodes in deinem Netzwerk (die, die deine Miner nutzen, und Public Pool auf diesem Server) und sendet ihren Status an Monitor. Aus: Er liest sie nie, und Monitor löscht, was es hatte. Miner werden in beiden Fällen gelesen.',
+    22: 'Ein: Der Agent sendet den Status von Pool-Apps und Nodes an Monitor und, falls verfügbar, die private LAN-Adresse dieses Servers, auch ohne Public Pool. Aus: Der Agent liest und meldet diesen Status nicht mehr und bittet Monitor, ihn zu löschen. Miner werden weiterhin ausgelesen und Pool-Verbindungen weiterhin geprüft.',
   },
   pl_PL: {
     0: 'Połączenie z Monitor',
@@ -74,7 +74,7 @@ export default {
     19: 'Podaj co najmniej jedną sieć do skanowania.',
     20: 'Agent nie jest skonfigurowany: uruchom akcję „Skonfiguruj agenta”',
     21: 'Wykrywanie aplikacji puli',
-    22: 'Włączone: agent odczytuje strony stanu aplikacji puli i węzłów w Twojej sieci (tych, z których korzystają Twoje koparki, oraz Public Pool na tym serwerze) i wysyła ich stan do Monitora. Wyłączone: nigdy ich nie odczytuje, a Monitor usuwa to, co miał. Koparki są odczytywane w obu przypadkach.',
+    22: 'Włączone: agent wysyła do Monitora stan aplikacji puli i węzłów, a także prywatny adres LAN tego serwera, jeśli jest dostępny, nawet bez Public Pool. Wyłączone: agent przestaje odczytywać i wysyłać te dane o stanie i prosi Monitora o ich usunięcie. Odczyty koparek i sprawdzanie połączeń z pulami działają nadal.',
   },
   fr_FR: {
     0: 'Connexion à Monitor',
@@ -99,6 +99,6 @@ export default {
     19: 'Indiquez au moins un réseau à analyser.',
     20: 'L’agent n’est pas configuré : lancez l’action « Configurer l’agent »',
     21: 'Détection des applications de pool',
-    22: 'Activée : l’agent lit les pages d’état des applications de pool et des nœuds de votre réseau (ceux que vos mineurs utilisent, et Public Pool sur ce serveur) et envoie leur état à Monitor. Désactivée : il ne les lit jamais, et Monitor supprime ce qu’il avait. Les mineurs sont lus dans les deux cas.',
+    22: 'Activée : l’agent transmet à Monitor l’état des applications de pool et des nœuds ainsi que l’adresse privée de ce serveur sur le réseau local, si elle est disponible, même sans Public Pool. Désactivée : l’agent cesse de lire et de transmettre cet état et demande à Monitor de l’effacer. Les relevés des mineurs et les vérifications de connexion aux pools continuent dans les deux cas.',
   },
 } satisfies Record<string, LangDict>

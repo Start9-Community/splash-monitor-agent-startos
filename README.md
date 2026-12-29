@@ -50,22 +50,22 @@ Two volumes: the agent's state, and the package's own settings.
 | Volume    | Mounted at  | Contents                                                                                                 |
 | --------- | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `main`    | `/data`     | Agent state (`AGENT_STATE_DIR`): `secret` (used to derive stable device IDs), `status.json`, `heartbeat` |
-| `startos` | not mounted | `store.json`: the pairing token and the networks to scan                                                 |
+| `startos` | not mounted | `store.json`: the pairing token, networks to scan and pool app detection |
 
 StartOS mounts volumes root-owned, so on every start the `chown` oneshot runs `chown -R 1000:1000 /data` as root before the agent, which runs as uid 1000, starts. If `chown` fails the agent does not start; the oneshot's error is in the service log.
 
 ## File Models
 
-The package owns one file and reads two the agent writes. The agent has no config file; its settings arrive as environment variables.
+The package owns one settings file and reads two files the agent writes. StartOS passes the settings to the agent as environment variables.
 
-- **`store.json`** (`startos` volume, JSON): `agentToken` and `scanSubnets`. Written only by the **Set up agent** action, which stores the token trimmed and the networks normalized (host bits cleared, duplicates dropped, comma-joined). Never rewritten otherwise; a hand edit survives but is not validated, and an invalid `scanSubnets` makes the agent exit with code 3 on start.
+- **`store.json`** (`startos` volume, JSON): `agentToken`, `scanSubnets` and `detectPools`. Only **Set up agent** writes this file. It trims the token and normalizes the networks (host bits cleared, duplicates dropped, comma-joined). A missing `detectPools` reads as on. Hand edits are retained; invalid `scanSubnets` can make the agent exit with code 3 on start.
 - **`status.json`** and **`heartbeat`** (`main` volume): written by the agent after each report; the package only reads them for the health check.
 
-Environment variables set by the package on every start (from `store.json`, read reactively, so changing it restarts the daemon): `AGENT_TOKEN`, `SCAN_SUBNETS`, `AGENT_DETECT_POOLS` (the **Pool app detection** switch in **Set up agent**, on by default), `AGENT_HOME_APPS` and `AGENT_HOME_IP` (read from StartOS, see below), plus the fixed `AGENT_MINER_CONTROL=off`, `AGENT_URL=https://monitor.splashpool.us` and `AGENT_STATE_DIR=/data`. All other upstream variables (`AGENT_POLL_SECONDS`, `AGENT_SCAN_MINUTES`, the `NETDIFF_*` and `RELAY_*` options) are left at upstream defaults and cannot be set from StartOS.
+The package derives `AGENT_TOKEN`, `SCAN_SUBNETS` and `AGENT_DETECT_POOLS` from `store.json`. Changing these settings restarts the daemon. It resolves `AGENT_HOME_APPS` and `AGENT_HOME_IP` from StartOS only when detection is on: Public Pool's assigned bridge address and the server's preferred private LAN IPv4 address. A change to the resolved address restarts the daemon. With detection off, it tells the agent there are no local apps and leaves `AGENT_HOME_IP` unset. `AGENT_MINER_CONTROL=off`, `AGENT_URL=https://monitor.splashpool.us` and `AGENT_STATE_DIR=/data` are fixed.
 
 ## Dependencies
 
-None.
+None. The agent can monitor Public Pool if it is already installed on the same server; it does not need Public Pool to start.
 
 ## Network Access and Interfaces
 
@@ -79,7 +79,7 @@ The package exposes no interfaces and opens no ports. The service container sees
 | Local pool hosts named in miner settings                                                       | About every 30 min per host by default                                                        | HTTP GETs of fixed status paths on private, loopback or link-local IPv4 addresses (`agent/poolapps.mjs`), including Splash's LAN relays on ports 34346 and 34347.                                                                          |
 | Supported apps on miners' local pool hosts                                                     | Each read cycle                                                                               | HTTP GETs of node and block status pages (`agent/poolapps.mjs`): DATUM gateway, AxeDGB, FracAttack and the ckpool-type BCH app.                                                                                                            |
 | Local pool hosts with an unknown app                                                           | Normally daily per host and pool port, and on a report request                                | TCP connects to common web ports and the pool port plus one, then up to 40 HTTP GETs of fixed paths (`agent/appreport.mjs`). Never the pool port itself.                                                                                   |
-| Public Pool on this server, if installed                                                       | Each read cycle; the address is looked up again about every 5 min while it does not answer    | HTTP GET of `/api/info` at the address StartOS gives for Public Pool on the internal bridge (`startos/homeApps.ts`, `agent/homeapps.mjs`). The package sets `AGENT_HOME_APPS`, so the agent does not search its own container or loopback. |
+| Public Pool on this server, if installed                                                       | While pool app detection is on                                                                | Checks `/api/info` and reachability at Public Pool's assigned plaintext bridge address (`agent/homeapps.mjs`). The package sets `AGENT_HOME_APPS` even with no Public Pool installed to skip self-discovery. |
 | Splash Proxies on miners' local pool hosts                                                     | Each read cycle                                                                               | HTTP GET of `/status` on port 34256 (`agent/poolapps.mjs`).                                                                                                                                                                                |
 | `monitor.splashpool.us`                                                                        | After each read cycle                                                                         | HTTPS `POST /api/agent/ingest` with the account's pairing token.                                                                                                                                                                           |
 
@@ -93,10 +93,10 @@ Upstream asks for an `agent.env` file; on StartOS the user enters the token and 
 
 One user-facing action.
 
-**Set up agent** (`set-up-agent`): pairs the agent and sets the networks to scan.
+**Set up agent** (`set-up-agent`): pairs the agent and controls discovery.
 
-- **When to run it:** at install (the critical task), when Monitor reports the token as refused, after creating a new token, or when miners are on a network not yet listed.
-- **What it changes:** `agentToken` and `scanSubnets` in `store.json`.
+- **When to run it:** at install, to replace the token, to change the networks to scan, or to change pool app detection.
+- **What it changes:** `agentToken`, `scanSubnets` and `detectPools` in `store.json`.
 - **Validation:** the token must match the agent's token format (`smagent_` + 20–200 base64url characters). The networks are checked with a port of the agent's own `parseScanSubnets`: private RFC 1918 ranges only, nothing larger than `/22`, at most 8 networks, at least one. A rejected value never reaches the agent.
 - **Suggested networks:** until networks are saved, the form offers up to eight distinct `/24` ranges based on the StartOS `admin` host's private IPv4 addresses. It uses the service's outbound gateway if that gateway has a candidate, otherwise it considers other gateways. WireGuard and the container bridge are skipped. The admin host exposes addresses, not prefix lengths. If there are no candidates, the form shows `192.168.1.0/24`. Saved networks are never replaced.
 - **Cost:** changed settings restart a running agent. The next report follows a full scan, which can take several minutes.
@@ -127,7 +127,7 @@ The check compares the token fingerprint in `status.json` (the agent's `tokenId`
 
 ## Backups and Restore
 
-Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). A restore brings back the token, the networks, and the agent's `secret`, so miners keep their device IDs on Monitor. Nothing needs re-entering after a restore.
+Both volumes are copied wholesale (`ofVolumes('main', 'startos')`). A restore brings back the settings and the agent's `secret`, so miners keep their device IDs on Monitor. Nothing needs re-entering after a restore.
 
 ## Limitations and Differences
 
@@ -135,7 +135,7 @@ What differs from running the upstream agent with Docker, and what has not been 
 
 1. The 1.13.0 package was tested on a Raspberry Pi 4. This version has not been tested on StartOS on ARM hardware.
 2. Interface detection is never used: the agent scans only the networks listed in **Set up agent**.
-3. Upstream's optional settings (poll and scan intervals, Miner control, `NETDIFF_*`, `RELAY_*`) cannot be set; upstream defaults apply.
+3. The package forces miner control off. Poll and scan intervals, `NETDIFF_*` and `RELAY_*` keep their upstream defaults.
 4. The upstream settings page (`agent/ui.mjs`) is not run; the token is entered in the **Set up agent** action.
 5. Uninstalling deletes the `secret`. A reinstall without a restore gives the agent a new one, and miners appear on Monitor as new devices.
 
@@ -157,6 +157,10 @@ file_models:
 startos_managed_env_vars:
   - AGENT_TOKEN
   - SCAN_SUBNETS
+  - AGENT_DETECT_POOLS
+  - AGENT_HOME_APPS
+  - AGENT_HOME_IP
+  - AGENT_MINER_CONTROL
   - AGENT_URL
   - AGENT_STATE_DIR
 dependencies: none

@@ -1,6 +1,5 @@
 import { agentHeartbeat, agentStatus } from './fileModels/agentStatus'
 import { storeJson } from './fileModels/store.json'
-import { homeAppsEnv, serverIp } from './homeApps'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
 import {
@@ -9,20 +8,29 @@ import {
   heartbeatMaxAgeMs,
   monitorUrl,
   tokenId,
+  watchPublicPoolAddress,
+  watchServerIp,
 } from './utils'
 
 export const main = sdk.setupMain(async ({ effects }) => {
-  const agentToken = await storeJson.read((s) => s.agentToken).const(effects)
-  const scanSubnets = await storeJson.read((s) => s.scanSubnets).const(effects)
-  if (!agentToken || !scanSubnets)
+  const config = await storeJson
+    .read(({ agentToken, scanSubnets, detectPools }) => ({
+      agentToken,
+      scanSubnets,
+      detectPools,
+    }))
+    .const(effects)
+  if (!config?.agentToken || !config.scanSubnets)
     throw new Error(i18n('Agent is not set up: run the "Set up agent" action'))
 
+  const { agentToken, scanSubnets, detectPools } = config
   const currentTokenId = tokenId(agentToken)
-  const detectPools =
-    (await storeJson.read((s) => s.detectPools).const(effects)) ?? true
-  // Off: StartOS is not asked where the pool apps are, and the agent is told there are none.
-  const homeApps = detectPools ? await homeAppsEnv(effects) : 'none'
-  const homeIp = await serverIp(effects)
+  const [publicPoolAddress, homeIp] = detectPools
+    ? await Promise.all([
+        watchPublicPoolAddress(effects),
+        watchServerIp(effects),
+      ])
+    : [null, null]
 
   const agentSub = sdk.SubContainer.of(
     effects,
@@ -54,9 +62,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
           SCAN_SUBNETS: scanSubnets,
           AGENT_URL: monitorUrl,
           AGENT_STATE_DIR: agentStateDir,
-          AGENT_HOME_APPS: homeApps,
+          // The agent searches its own container only when this is unset.
+          AGENT_HOME_APPS: publicPoolAddress
+            ? `public-pool@${publicPoolAddress}`
+            : 'none',
           AGENT_DETECT_POOLS: detectPools ? 'on' : 'off',
-          // This package is read-only: never let a settings file in the volume turn miner control on.
+          // Overrides miner control from settings.json, including restored settings.
           AGENT_MINER_CONTROL: 'off',
           ...(homeIp ? { AGENT_HOME_IP: homeIp } : {}),
         },
