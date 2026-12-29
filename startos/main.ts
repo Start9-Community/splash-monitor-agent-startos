@@ -8,15 +8,29 @@ import {
   heartbeatMaxAgeMs,
   monitorUrl,
   tokenId,
+  watchPublicPoolAddress,
+  watchServerIp,
 } from './utils'
 
 export const main = sdk.setupMain(async ({ effects }) => {
-  const agentToken = await storeJson.read((s) => s.agentToken).const(effects)
-  const scanSubnets = await storeJson.read((s) => s.scanSubnets).const(effects)
-  if (!agentToken || !scanSubnets)
+  const config = await storeJson
+    .read(({ agentToken, scanSubnets, detectPools }) => ({
+      agentToken,
+      scanSubnets,
+      detectPools,
+    }))
+    .const(effects)
+  if (!config?.agentToken || !config.scanSubnets)
     throw new Error(i18n('Agent is not set up: run the "Set up agent" action'))
 
+  const { agentToken, scanSubnets, detectPools } = config
   const currentTokenId = tokenId(agentToken)
+  const [publicPoolAddress, homeIp] = detectPools
+    ? await Promise.all([
+        watchPublicPoolAddress(effects),
+        watchServerIp(effects),
+      ])
+    : [null, null]
 
   const agentSub = sdk.SubContainer.of(
     effects,
@@ -48,6 +62,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
           SCAN_SUBNETS: scanSubnets,
           AGENT_URL: monitorUrl,
           AGENT_STATE_DIR: agentStateDir,
+          // The agent searches its own container only when this is unset.
+          AGENT_HOME_APPS: publicPoolAddress
+            ? `public-pool@${publicPoolAddress}`
+            : 'none',
+          AGENT_DETECT_POOLS: detectPools ? 'on' : 'off',
+          // Overrides miner control from settings.json, including restored settings.
+          AGENT_MINER_CONTROL: 'off',
+          ...(homeIp ? { AGENT_HOME_IP: homeIp } : {}),
         },
       },
       ready: {

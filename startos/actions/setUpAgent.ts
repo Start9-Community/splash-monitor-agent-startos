@@ -1,5 +1,5 @@
 import { T } from '@start9labs/start-sdk'
-import { storeJson } from '../fileModels/store.json'
+import { defaultDetectPools, storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
@@ -8,6 +8,7 @@ import {
   ScanSubnetsError,
   defaultScanSubnets,
   parseScanSubnets,
+  serverLanAddresses,
   suggestScanSubnets,
   tokenPattern,
 } from '../utils'
@@ -42,23 +43,26 @@ const inputSpec = InputSpec.of({
     default: defaultScanSubnets,
     placeholder: defaultScanSubnets,
   }),
+  detectPools: Value.toggle({
+    name: i18n('Pool app detection'),
+    description: i18n(
+      'On: the agent sends pool app and node status to Monitor, plus this server’s private LAN address when available, even without Public Pool. Off: the agent stops reading and reporting that status and asks Monitor to clear it. Miner readings and pool connection checks continue either way.',
+    ),
+    default: defaultDetectPools,
+  }),
 })
 
 /** The server's own network, read from the addresses of the StartOS admin host. Any failure: the fixed default. */
 async function suggestedScanSubnets(effects: T.Effects): Promise<string> {
   try {
-    const [host, outbound] = await Promise.all([
-      sdk.host.get(effects, { packageId: 'start-os', hostId: 'admin' }).once(),
-      effects.getOutboundGateway({}).catch(() => null),
-    ])
-    const addresses = Object.values(host?.bindings ?? {}).flatMap((b) =>
-      b.addresses.available.flatMap((a) =>
-        a.metadata.kind === 'ipv4' && !a.public
-          ? [{ ip: a.hostname, gateway: a.metadata.gateway }]
-          : [],
-      ),
-    )
-    return suggestScanSubnets(addresses, outbound) ?? defaultScanSubnets
+    const outbound = await sdk
+      .getOutboundGateway(effects)
+      .once()
+      .catch(() => null)
+    const suggested = await serverLanAddresses(effects, (addresses) =>
+      suggestScanSubnets(addresses, outbound),
+    ).once()
+    return suggested ?? defaultScanSubnets
   } catch (e) {
     console.warn("Could not read the server's network, using the default:", e)
     return defaultScanSubnets
@@ -109,6 +113,7 @@ export const setUpAgent = sdk.Action.withInput(
     return {
       agentToken: store?.agentToken,
       scanSubnets: store?.scanSubnets ?? (await suggestedScanSubnets(effects)),
+      detectPools: store?.detectPools ?? defaultDetectPools,
     }
   },
   async ({ effects, input }) => {
@@ -119,6 +124,7 @@ export const setUpAgent = sdk.Action.withInput(
     await storeJson.merge(effects, {
       agentToken: input.agentToken.trim(),
       scanSubnets: parsed.subnets.join(','),
+      detectPools: input.detectPools,
     })
   },
 )

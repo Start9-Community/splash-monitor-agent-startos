@@ -23,6 +23,8 @@ export default {
     18: 'Empareja el agente con tu cuenta de Splash Monitor. Envía a monitor.splashpool.us las redes escaneadas, datos de posibles mineros que no puede leer y lecturas de mineros. Las lecturas incluyen direcciones IP locales y nombres de usuario del pool, que en los pools en solitario suelen ser tu dirección de cobro. Si usas Splash Proxy, también envía el estado del proxy y datos de los mineros conectados a él. También envía el estado de las apps de pool y los nodos de tu red que usan tus mineros. Consulta las instrucciones para ver la lista completa.',
     19: 'Introduce al menos una red a escanear.',
     20: 'El agente no está configurado: ejecuta la acción "Configurar agente"',
+    21: 'Detección de apps de pool',
+    22: 'Activada: el agente envía a Monitor el estado de las apps de pool y los nodos, así como la dirección privada de este servidor en la red local cuando está disponible, incluso si no tienes Public Pool. Desactivada: el agente deja de consultar y enviar ese estado y pide a Monitor que lo borre. Las lecturas de los mineros y las comprobaciones de conexión a los pools continúan en ambos casos.',
   },
   de_DE: {
     0: 'Verbindung zu Monitor',
@@ -46,6 +48,8 @@ export default {
     18: 'Verbinde den Agenten mit deinem Splash-Monitor-Konto. Er sendet die gescannten Netze, Angaben zu möglichen Minern, die er nicht auslesen kann, und Messwerte deiner Miner an monitor.splashpool.us. Die Messwerte enthalten lokale IP-Adressen und Pool-Benutzernamen, die bei Solo-Pools meist deine Auszahlungsadresse sind. Wenn du Splash Proxy nutzt, sendet er auch den Status des Proxys und Daten der damit verbundenen Miner. Er sendet außerdem den Zustand der Pool-Apps und Nodes in deinem Netz, die deine Miner nutzen. Die vollständige Liste steht in der Anleitung.',
     19: 'Gib mindestens ein zu scannendes Netz ein.',
     20: 'Der Agent ist nicht eingerichtet: führe die Aktion „Agent einrichten“ aus',
+    21: 'Pool-App-Erkennung',
+    22: 'Ein: Der Agent sendet den Status von Pool-Apps und Nodes an Monitor und, falls verfügbar, die private LAN-Adresse dieses Servers, auch ohne Public Pool. Aus: Der Agent liest und meldet diesen Status nicht mehr und bittet Monitor, ihn zu löschen. Miner werden weiterhin ausgelesen und Pool-Verbindungen weiterhin geprüft.',
   },
   pl_PL: {
     0: 'Połączenie z Monitor',
@@ -69,6 +73,8 @@ export default {
     18: 'Sparuj agenta z kontem Splash Monitor. Agent wysyła do monitor.splashpool.us informacje o skanowanych sieciach, dane urządzeń, które mogą być koparkami, ale których nie da się odczytać, oraz odczyty koparek. Odczyty zawierają lokalne adresy IP i nazwy użytkowników puli, które w pulach solo są zwykle Twoim adresem wypłat. Jeśli używasz Splash Proxy, agent wysyła też stan proxy i dane połączonych z nim koparek. Wysyła również stan aplikacji puli i węzłów w Twojej sieci, z których korzystają Twoje koparki. Pełna lista jest w instrukcji.',
     19: 'Podaj co najmniej jedną sieć do skanowania.',
     20: 'Agent nie jest skonfigurowany: uruchom akcję „Skonfiguruj agenta”',
+    21: 'Wykrywanie aplikacji puli',
+    22: 'Włączone: agent wysyła do Monitora stan aplikacji puli i węzłów, a także prywatny adres LAN tego serwera, jeśli jest dostępny, nawet bez Public Pool. Wyłączone: agent przestaje odczytywać i wysyłać te dane o stanie i prosi Monitora o ich usunięcie. Odczyty koparek i sprawdzanie połączeń z pulami działają nadal.',
   },
   fr_FR: {
     0: 'Connexion à Monitor',
@@ -92,5 +98,7 @@ export default {
     18: 'Associez l’agent à votre compte Splash Monitor. Il envoie à monitor.splashpool.us les réseaux analysés, des informations sur les appareils susceptibles d’être des mineurs mais qu’il ne peut pas lire, et les relevés de vos mineurs. Les relevés incluent les adresses IP locales et les noms d’utilisateur de pool, qui sur les pools solo sont généralement votre adresse de paiement. Si vous utilisez Splash Proxy, il envoie aussi l’état du proxy et des données sur les mineurs qui y sont connectés. Il envoie également l’état des applications de pool et des nœuds de votre réseau utilisés par vos mineurs. Consultez les instructions pour la liste complète.',
     19: 'Indiquez au moins un réseau à analyser.',
     20: 'L’agent n’est pas configuré : lancez l’action « Configurer l’agent »',
+    21: 'Détection des applications de pool',
+    22: 'Activée : l’agent transmet à Monitor l’état des applications de pool et des nœuds ainsi que l’adresse privée de ce serveur sur le réseau local, si elle est disponible, même sans Public Pool. Désactivée : l’agent cesse de lire et de transmettre cet état et demande à Monitor de l’effacer. Les relevés des mineurs et les vérifications de connexion aux pools continuent dans les deux cas.',
   },
 } satisfies Record<string, LangDict>
