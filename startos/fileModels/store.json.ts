@@ -6,7 +6,10 @@ export const defaultDetectPools = true
 const shape = z.looseObject({
   agentToken: z.string().optional().catch(undefined),
   scanSubnets: z.string().optional().catch(undefined),
-  detectPools: z.boolean().catch(defaultDetectPools).default(defaultDetectPools),
+  detectPools: z
+    .boolean()
+    .catch(defaultDetectPools)
+    .default(defaultDetectPools),
 })
 
 export const storeJson = FileHelper.json(

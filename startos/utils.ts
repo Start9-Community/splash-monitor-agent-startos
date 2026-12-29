@@ -141,7 +141,9 @@ export function suggestScanSubnets(
 }
 
 /** The LAN address reported to Monitor. Null leaves the agent's fallback in effect. */
-export async function watchServerIp(effects: T.Effects): Promise<string | null> {
+export async function watchServerIp(
+  effects: T.Effects,
+): Promise<string | null> {
   try {
     const outbound = await sdk
       .getOutboundGateway(effects)
