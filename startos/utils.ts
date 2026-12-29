@@ -106,4 +106,19 @@ export function suggestScanSubnets(
   return unique.length ? unique.join(',') : null
 }
 
+/**
+ * The server's own address on the home network: a private IPv4 address on the gateway the agent's traffic leaves
+ * through if it has one, otherwise the first. Never a VPN gateway (`wg*`) or the container bridge. Null when none fits.
+ */
+export function pickServerIp(
+  addresses: { ip: string; gateway: string }[],
+  outbound: string | null,
+): string | null {
+  const lan = addresses.filter(
+    (a) =>
+      isPrivateIPv4(a.ip) && a.gateway !== 'lxcbr0' && !/^wg/.test(a.gateway),
+  )
+  return (lan.find((a) => a.gateway === outbound) ?? lan[0])?.ip ?? null
+}
+
 export { MAX_SCAN_HOSTS, MAX_SCAN_SUBNETS }

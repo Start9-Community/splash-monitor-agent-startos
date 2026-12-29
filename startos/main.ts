@@ -1,5 +1,6 @@
 import { agentHeartbeat, agentStatus } from './fileModels/agentStatus'
 import { storeJson } from './fileModels/store.json'
+import { homeAppsEnv, serverIp } from './homeApps'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
 import {
@@ -17,6 +18,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
     throw new Error(i18n('Agent is not set up: run the "Set up agent" action'))
 
   const currentTokenId = tokenId(agentToken)
+  const detectPools =
+    (await storeJson.read((s) => s.detectPools).const(effects)) ?? true
+  // Off: StartOS is not asked where the pool apps are, and the agent is told there are none.
+  const homeApps = detectPools ? await homeAppsEnv(effects) : 'none'
+  const homeIp = await serverIp(effects)
 
   const agentSub = sdk.SubContainer.of(
     effects,
@@ -48,6 +54,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
           SCAN_SUBNETS: scanSubnets,
           AGENT_URL: monitorUrl,
           AGENT_STATE_DIR: agentStateDir,
+          AGENT_HOME_APPS: homeApps,
+          AGENT_DETECT_POOLS: detectPools ? 'on' : 'off',
+          // This package is read-only: never let a settings file in the volume turn miner control on.
+          AGENT_MINER_CONTROL: 'off',
+          ...(homeIp ? { AGENT_HOME_IP: homeIp } : {}),
         },
       },
       ready: {

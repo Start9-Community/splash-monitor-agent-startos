@@ -42,6 +42,13 @@ const inputSpec = InputSpec.of({
     default: defaultScanSubnets,
     placeholder: defaultScanSubnets,
   }),
+  detectPools: Value.toggle({
+    name: i18n('Pool app detection'),
+    description: i18n(
+      'On: the agent reads the status pages of pool apps and nodes on your network (the ones your miners point to, and Public Pool on this server) and sends their status to Monitor. Off: it never reads them, and Monitor deletes what it had. Miners are read either way.',
+    ),
+    default: true,
+  }),
 })
 
 /** The server's own network, read from the addresses of the StartOS admin host. Any failure: the fixed default. */
@@ -109,6 +116,7 @@ export const setUpAgent = sdk.Action.withInput(
     return {
       agentToken: store?.agentToken,
       scanSubnets: store?.scanSubnets ?? (await suggestedScanSubnets(effects)),
+      detectPools: store?.detectPools ?? true,
     }
   },
   async ({ effects, input }) => {
@@ -119,6 +127,7 @@ export const setUpAgent = sdk.Action.withInput(
     await storeJson.merge(effects, {
       agentToken: input.agentToken.trim(),
       scanSubnets: parsed.subnets.join(','),
+      detectPools: input.detectPools,
     })
   },
 )

@@ -26,6 +26,8 @@ const dict = {
   'Set up agent': 17,
   "Pair the agent with your Splash Monitor account. It sends the networks it scans, details of possible miners it cannot read, and miner readings to monitor.splashpool.us. Readings include local IP addresses and pool usernames, which on solo pools are usually your payout address. If you use Splash Proxy, it also sends the proxy's status and data on the miners connected to it. It also sends the status of pool apps and nodes your miners use on your network. See Instructions for the full list.": 18,
   'Enter at least one network to scan.': 19,
+  'Pool app detection': 21,
+  'On: the agent reads the status pages of pool apps and nodes on your network (the ones your miners point to, and Public Pool on this server) and sends their status to Monitor. Off: it never reads them, and Monitor deletes what it had. Miners are read either way.': 22,
 
   // main.ts
   'Agent is not set up: run the "Set up agent" action': 20,
