@@ -87,6 +87,10 @@ The agent derives device IDs with an HMAC of the miner's MAC address if availabl
 
 ## Installation and First-Run Flow
 
+**Where to find it:** the package is in Start9's **Community Registry**, not the default Start9 Registry, so a search in Marketplace finds nothing until the registry is switched. In StartOS open **Marketplace**, click the registry name at the top of the left sidebar (it shows **Start9 Registry**) and choose **Community Registry**. If it is not in the list, add it under **System** → **Registries** → **Add registry**: `https://community-registry.start9.com/`.
+
+**Which choice on Monitor:** when Monitor asks where the agent will run, choose **StartOS** whatever the hardware is, including a Raspberry Pi. That choice gives the pairing token this package asks for.
+
 Upstream asks for an `agent.env` file; on StartOS the user enters the token and networks in the **Set up agent** action instead. A critical task created at install blocks the service from starting until that action has been run. On first start the agent creates its `secret` in `/data`, scans the configured networks, and posts its first report; the health check turns green once Monitor accepts it.
 
 ## Actions
